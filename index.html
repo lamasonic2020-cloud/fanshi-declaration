@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>凡氏可行｜出場條件設計器</title>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+TC:wght@400;600;700&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<style>
+:root{--black:#0a0a0a;--dark:#111;--card:#161616;--border:#2a2a2a;--gold:#c9a84c;--gold-dim:#8a6e2f;--red:#c0392b;--white:#e8e8e8;--muted:#555;--serif:'Noto Serif TC',serif;--mono:'Space Mono',monospace;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{min-height:100vh;background:var(--black);color:var(--white);font-family:var(--serif);}
+body::before{content:'';position:fixed;inset:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)' opacity='0.025'/%3E%3C/svg%3E");pointer-events:none;z-index:0;}
+.wrap{max-width:720px;margin:0 auto;padding:48px 20px 80px;position:relative;z-index:1;}
+.header{text-align:center;margin-bottom:52px;}
+.brand{font-family:var(--mono);font-size:9px;letter-spacing:.4em;color:var(--gold);margin-bottom:14px;text-transform:uppercase;}
+.header h1{font-size:clamp(20px,5vw,30px);font-weight:700;line-height:1.3;margin-bottom:10px;}
+.header p{font-size:12px;color:var(--muted);line-height:1.9;max-width:460px;margin:0 auto;}
+.rule{height:1px;background:linear-gradient(90deg,transparent,var(--border) 20%,var(--border) 80%,transparent);margin:0 0 40px;}
+
+.progress-wrap{margin-bottom:36px;}
+.progress-label{display:flex;justify-content:space-between;font-family:var(--mono);font-size:10px;color:var(--muted);margin-bottom:8px;}
+.progress-bar{height:2px;background:var(--border);border-radius:2px;overflow:hidden;}
+.progress-fill{height:100%;background:var(--gold);border-radius:2px;transition:width .4s ease;}
+
+.step{display:none;animation:fadeUp .35s ease;}
+.step.active{display:block;}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px);}to{opacity:1;transform:translateY(0);}}
+
+.step-num{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--gold);margin-bottom:8px;}
+.step-title{font-size:clamp(18px,4vw,24px);font-weight:700;margin-bottom:8px;line-height:1.3;}
+.step-desc{font-size:13px;color:var(--muted);line-height:1.9;margin-bottom:28px;}
+
+.card{background:var(--card);border:1px solid var(--border);border-radius:4px;padding:22px 24px;margin-bottom:14px;}
+.card-label{font-family:var(--mono);font-size:9px;letter-spacing:.2em;color:var(--gold);margin-bottom:12px;}
+
+.preset-chips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:16px;}
+.chip{padding:6px 14px;background:transparent;border:1px solid var(--border);border-radius:2px;font-size:12px;color:var(--muted);cursor:pointer;transition:all .2s;font-family:var(--serif);}
+.chip:hover{border-color:var(--gold-dim);color:var(--white);}
+.chip.active{border-color:var(--gold);color:var(--gold);background:#1c1800;}
+
+.custom-row{display:flex;gap:8px;margin-top:10px;}
+.custom-inp{flex:1;background:var(--dark);border:1px solid var(--border);border-radius:3px;padding:10px 14px;color:var(--white);font-family:var(--serif);font-size:13px;outline:none;transition:border-color .2s;}
+.custom-inp:focus{border-color:var(--gold-dim);}
+.custom-inp::placeholder{color:#2a2a2a;}
+.add-btn{padding:10px 16px;background:transparent;border:1px solid var(--border);border-radius:3px;color:var(--muted);font-family:var(--mono);font-size:10px;cursor:pointer;transition:all .2s;white-space:nowrap;}
+.add-btn:hover{border-color:var(--gold);color:var(--gold);}
+
+.selected-list{min-height:48px;margin-top:14px;display:flex;flex-wrap:wrap;gap:8px;}
+.sel-tag{padding:5px 12px;background:#1c1800;border:1px solid var(--gold-dim);border-radius:2px;font-size:12px;color:var(--gold);display:flex;align-items:center;gap:6px;}
+.sel-tag .rm{cursor:pointer;color:var(--gold-dim);font-size:14px;line-height:1;}
+.sel-tag .rm:hover{color:var(--red);}
+
+.text-area{width:100%;background:var(--dark);border:1px solid var(--border);border-radius:3px;padding:14px 16px;color:var(--white);font-family:var(--serif);font-size:13px;line-height:1.8;resize:none;outline:none;transition:border-color .2s;min-height:80px;}
+.text-area:focus{border-color:var(--gold-dim);}
+.text-area::placeholder{color:#2a2a2a;}
+
+.options{display:flex;flex-direction:column;gap:8px;}
+.opt{display:flex;align-items:flex-start;gap:12px;padding:12px 16px;background:var(--dark);border:1px solid var(--border);border-radius:3px;cursor:pointer;transition:all .2s;font-size:13px;color:var(--white);font-family:var(--serif);}
+.opt:hover{border-color:var(--gold-dim);}
+.opt.selected{border-color:var(--gold);background:#1c1800;color:var(--gold);}
+.opt-dot{width:14px;height:14px;border:1px solid var(--muted);border-radius:50%;flex-shrink:0;margin-top:2px;transition:all .2s;}
+.opt.selected .opt-dot{background:var(--gold);border-color:var(--gold);}
+
+.nav-row{display:flex;gap:10px;justify-content:flex-end;margin-top:28px;}
+.btn{padding:12px 24px;font-family:var(--mono);font-size:11px;letter-spacing:.1em;border-radius:2px;cursor:pointer;transition:all .2s;border:none;}
+.btn-back{background:transparent;border:1px solid var(--border);color:var(--muted);}
+.btn-back:hover{border-color:var(--muted);color:var(--white);}
+.btn-next{background:var(--gold);color:var(--black);font-weight:700;}
+.btn-next:hover{background:#deba5a;}
+
+/* Result - 宣言卡 */
+.result-wrap{display:none;}
+.result-wrap.show{display:block;animation:fadeUp .4s ease;}
+
+.declaration-card{background:var(--card);border:1px solid var(--gold-dim);border-radius:4px;overflow:hidden;margin-bottom:24px;}
+.dc-header{background:#14110a;padding:24px 28px;border-bottom:1px solid var(--gold-dim);text-align:center;}
+.dc-brand{font-family:var(--mono);font-size:8px;letter-spacing:.3em;color:var(--gold);margin-bottom:8px;}
+.dc-title{font-size:20px;font-weight:700;color:var(--white);margin-bottom:4px;}
+.dc-sub{font-family:var(--mono);font-size:9px;color:var(--muted);}
+
+.dc-body{padding:24px 28px;}
+.dc-section{margin-bottom:24px;}
+.dc-section:last-child{margin-bottom:0;}
+.dc-sec-label{font-family:var(--mono);font-size:8px;letter-spacing:.3em;color:var(--gold);margin-bottom:12px;border-bottom:1px solid var(--border);padding-bottom:8px;}
+.dc-items{display:flex;flex-direction:column;gap:8px;}
+.dc-item{padding:10px 14px;border-radius:3px;font-size:13px;line-height:1.6;}
+.dc-item.green{background:#0a0f0a;border:1px solid #1a2a1a;color:#aaa;border-left:3px solid #4caf7d;}
+.dc-item.red{background:#1a0000;border:1px solid #2a0000;color:#aaa;border-left:3px solid var(--red);}
+.dc-item.gold{background:#110f00;border:1px solid #2a2000;color:#aaa;border-left:3px solid var(--gold);}
+
+.dc-stance{margin-top:20px;padding:16px 18px;background:#0d0d0d;border:1px solid var(--border);border-left:3px solid var(--gold);border-radius:3px;}
+.dc-stance-label{font-family:var(--mono);font-size:8px;letter-spacing:.25em;color:var(--gold);margin-bottom:8px;}
+.dc-stance-text{font-size:13px;color:#bbb;line-height:1.9;font-style:italic;}
+
+.dc-footer{background:#0d0d0d;padding:14px 28px;border-top:1px solid var(--border);display:flex;justify-content:space-between;align-items:center;}
+.dc-footer-label{font-family:var(--mono);font-size:8px;color:#2a2a2a;}
+
+.download-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;padding:16px;background:var(--gold);color:var(--black);font-family:var(--mono);font-size:12px;font-weight:700;letter-spacing:.15em;border:none;border-radius:2px;cursor:pointer;transition:all .2s;margin-bottom:10px;}
+.download-btn:hover{background:#deba5a;}
+.reset-btn{display:block;width:100%;padding:12px;background:transparent;color:var(--muted);font-family:var(--mono);font-size:11px;letter-spacing:.1em;border:1px solid var(--border);border-radius:2px;cursor:pointer;transition:all .2s;}
+.reset-btn:hover{border-color:var(--muted);color:var(--white);}
+
+#reportCard{position:fixed;top:0;left:-9999px;width:720px;background:#0a0a0a;font-family:'Noto Serif TC',serif;z-index:-1;}
+.rcp{width:720px;background:#0a0a0a;padding-bottom:56px;}
+.rcp-hd{background:#14110a;padding:28px 44px 22px;border-bottom:2px solid #c9a84c;text-align:center;margin-bottom:0;}
+.rcp-brand{font-family:'Space Mono',monospace;font-size:8px;letter-spacing:.35em;color:#c9a84c;margin-bottom:10px;}
+.rcp-title{font-size:24px;font-weight:700;color:#e8e8e8;margin-bottom:6px;}
+.rcp-sub{font-family:'Space Mono',monospace;font-size:8px;color:#444;}
+.rcp-bd{padding:28px 44px;}
+.rcp-sec{margin-bottom:22px;}
+.rcp-sec-label{font-family:'Space Mono',monospace;font-size:7px;letter-spacing:.3em;color:#c9a84c;margin-bottom:10px;border-bottom:1px solid #1e1e1e;padding-bottom:6px;}
+.rcp-item{padding:9px 12px;border-radius:2px;font-size:11px;color:#888;line-height:1.6;margin-bottom:6px;}
+.rcp-item.g{background:#0a0f0a;border:1px solid #1a2a1a;border-left:3px solid #4caf7d;}
+.rcp-item.r{background:#1a0000;border:1px solid #2a0000;border-left:3px solid #c0392b;}
+.rcp-item.gold{background:#110f00;border:1px solid #2a2000;border-left:3px solid #c9a84c;}
+.rcp-stance{padding:14px 16px;background:#0d0d0d;border:1px solid #1e1e1e;border-left:3px solid #c9a84c;border-radius:3px;margin-top:16px;}
+.rcp-stance-l{font-family:'Space Mono',monospace;font-size:7px;letter-spacing:.25em;color:#c9a84c;margin-bottom:6px;}
+.rcp-stance-t{font-size:12px;color:#aaa;line-height:1.9;font-style:italic;}
+.rcp-foot{border-top:1px solid #1a1800;padding:12px 44px;display:flex;justify-content:space-between;}
+.rcp-fl{font-family:'Space Mono',monospace;font-size:7px;color:#2a2a2a;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="header">
+    <div class="brand">凡氏可行｜壞男免疫系統｜第四階</div>
+    <h1>出場條件設計器</h1>
+    <p>沒有標準，就沒有定價權<br>你的出場條件，是你告訴世界你值多少的方式<br>我們現在來把它寫清楚</p>
+  </div>
+  <div class="rule"></div>
+
+  <div class="progress-wrap">
+    <div class="progress-label"><span id="stepLabel">STEP 01 / 05</span><span id="pctLabel">0%</span></div>
+    <div class="progress-bar"><div class="progress-fill" id="pFill" style="width:0%"></div></div>
+  </div>
+
+  <!-- Step 1: 你要求什麼 -->
+  <div class="step active" id="step1">
+    <div class="step-num">STEP 01</div>
+    <div class="step-title">你要求什麼才願意進入一段關係</div>
+    <div class="step-desc">這不是在講夢想清單，這是在設定你的入場門票<br>選擇所有你真的需要的，然後加上你自己的</div>
+
+    <div class="card">
+      <div class="card-label">基本要求（選所有你需要的）</div>
+      <div class="preset-chips" id="chips1">
+        <div class="chip" onclick="toggleChip(this,'req','明確的名分和承諾')">明確的名分和承諾</div>
+        <div class="chip" onclick="toggleChip(this,'req','公開這段關係')">公開這段關係</div>
+        <div class="chip" onclick="toggleChip(this,'req','固定見面的頻率')">固定見面的頻率</div>
+        <div class="chip" onclick="toggleChip(this,'req','他主動介紹我給他的生活圈')">他主動介紹我給他的生活圈</div>
+        <div class="chip" onclick="toggleChip(this,'req','回訊息不超過一定時間')">回訊息不超過一定時間</div>
+        <div class="chip" onclick="toggleChip(this,'req','對未來有共同的方向')">對未來有共同的方向</div>
+        <div class="chip" onclick="toggleChip(this,'req','他的情感是專一的')">他的情感是專一的</div>
+        <div class="chip" onclick="toggleChip(this,'req','我感到安全，不需要猜測')">我感到安全，不需要猜測</div>
+        <div class="chip" onclick="toggleChip(this,'req','他願意為這段關係付出成本')">他願意為這段關係付出成本</div>
+        <div class="chip" onclick="toggleChip(this,'req','情緒上的穩定和成熟')">情緒上的穩定和成熟</div>
+      </div>
+      <div class="custom-row">
+        <input class="custom-inp" id="reqInp" placeholder="你自己的要求..." />
+        <button class="add-btn" onclick="addCustomItem('req','reqInp','reqList')">加入</button>
+      </div>
+      <div class="selected-list" id="reqList"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-next" onclick="goStep(2)">下一步 →</button>
+    </div>
+  </div>
+
+  <!-- Step 2: 你的底線 -->
+  <div class="step" id="step2">
+    <div class="step-num">STEP 02</div>
+    <div class="step-title">你的底線是什麼</div>
+    <div class="step-desc">這些事情出現，就代表這段關係不值得你繼續待著<br>不要猶豫，不要說「也許可以接受」——底線就是底線</div>
+
+    <div class="card">
+      <div class="card-label">絕對不接受（選所有你的底線）</div>
+      <div class="preset-chips" id="chips2">
+        <div class="chip" onclick="toggleChip(this,'line','沒有名分卻要求我的付出')">沒有名分卻要求我的付出</div>
+        <div class="chip" onclick="toggleChip(this,'line','忽冷忽熱、情緒不穩定')">忽冷忽熱、情緒不穩定</div>
+        <div class="chip" onclick="toggleChip(this,'line','不公開，但私下佔有我')">不公開，但私下佔有我</div>
+        <div class="chip" onclick="toggleChip(this,'line','說要「順其自然」卻不給方向')">說要「順其自然」卻不給方向</div>
+        <div class="chip" onclick="toggleChip(this,'line','消失又回來，循環補糖')">消失又回來，循環補糖</div>
+        <div class="chip" onclick="toggleChip(this,'line','讓我懷疑自己、否定自己')">讓我懷疑自己、否定自己</div>
+        <div class="chip" onclick="toggleChip(this,'line','對別人好，對我隨便')">對別人好，對我隨便</div>
+        <div class="chip" onclick="toggleChip(this,'line','只在需要的時候出現')">只在需要的時候出現</div>
+        <div class="chip" onclick="toggleChip(this,'line','不尊重我的時間和情緒')">不尊重我的時間和情緒</div>
+        <div class="chip" onclick="toggleChip(this,'line','要我保密這段關係')">要我保密這段關係</div>
+      </div>
+      <div class="custom-row">
+        <input class="custom-inp" id="lineInp" placeholder="你自己的底線..." />
+        <button class="add-btn" onclick="addCustomItem('line','lineInp','lineList')">加入</button>
+      </div>
+      <div class="selected-list" id="lineList"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-back" onclick="goStep(1)">← 返回</button>
+      <button class="btn btn-next" onclick="goStep(3)">下一步 →</button>
+    </div>
+  </div>
+
+  <!-- Step 3: 你願意給什麼 -->
+  <div class="step" id="step3">
+    <div class="step-num">STEP 03</div>
+    <div class="step-title">在對的關係裡，你願意給什麼</div>
+    <div class="step-desc">出場條件不是只有索取，是交換<br>你知道自己能給什麼，才知道你的價值在哪裡</div>
+
+    <div class="card">
+      <div class="card-label">你能給出的（選你願意給的）</div>
+      <div class="preset-chips" id="chips3">
+        <div class="chip" onclick="toggleChip(this,'give','真誠的情感投入')">真誠的情感投入</div>
+        <div class="chip" onclick="toggleChip(this,'give','穩定的陪伴')">穩定的陪伴</div>
+        <div class="chip" onclick="toggleChip(this,'give','情緒上的支持和理解')">情緒上的支持和理解</div>
+        <div class="chip" onclick="toggleChip(this,'give','共同成長的意願')">共同成長的意願</div>
+        <div class="chip" onclick="toggleChip(this,'give','尊重和信任')">尊重和信任</div>
+        <div class="chip" onclick="toggleChip(this,'give','我的時間和注意力')">我的時間和注意力</div>
+        <div class="chip" onclick="toggleChip(this,'give','溝通和解決問題的能力')">溝通和解決問題的能力</div>
+        <div class="chip" onclick="toggleChip(this,'give','我獨特的生活視角和陪伴')">我獨特的生活視角和陪伴</div>
+      </div>
+      <div class="custom-row">
+        <input class="custom-inp" id="giveInp" placeholder="你自己願意給的..." />
+        <button class="add-btn" onclick="addCustomItem('give','giveInp','giveList')">加入</button>
+      </div>
+      <div class="selected-list" id="giveList"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-back" onclick="goStep(2)">← 返回</button>
+      <button class="btn btn-next" onclick="goStep(4)">下一步 →</button>
+    </div>
+  </div>
+
+  <!-- Step 4: 你的離場條件 -->
+  <div class="step" id="step4">
+    <div class="step-num">STEP 04</div>
+    <div class="step-title">什麼情況下你會選擇離開</div>
+    <div class="step-desc">高位不是不在乎<br>高位是你知道什麼情況下你必須離開，而且你真的會</div>
+
+    <div class="card">
+      <div class="card-label">你的離場訊號（選你認得出來的）</div>
+      <div class="options" id="leaveOpts">
+        <div class="opt" onclick="toggleCheck(this,'leave','他超過一定時間沒有主動，而且不給理由')"><div class="opt-dot"></div>他超過一定時間沒有主動，而且不給理由</div>
+        <div class="opt" onclick="toggleCheck(this,'leave','他第二次做了我告訴他讓我不舒服的事')"><div class="opt-dot"></div>他第二次做了我告訴他讓我不舒服的事</div>
+        <div class="opt" onclick="toggleCheck(this,'leave','他拒絕給我清楚的位置超過我設定的時間')"><div class="opt-dot"></div>他拒絕給我清楚的位置超過我設定的時間</div>
+        <div class="opt" onclick="toggleCheck(this,'leave','我開始懷疑自己、失去自我')"><div class="opt-dot"></div>我開始懷疑自己、失去自我</div>
+        <div class="opt" onclick="toggleCheck(this,'leave','我的付出持續大於他的付出')"><div class="opt-dot"></div>我的付出持續大於他的付出</div>
+        <div class="opt" onclick="toggleCheck(this,'leave','他讓我感到羞恥或不被尊重')"><div class="opt-dot"></div>他讓我感到羞恥或不被尊重</div>
+      </div>
+      <div class="custom-row" style="margin-top:12px;">
+        <input class="custom-inp" id="leaveInp" placeholder="你自己的離場訊號..." />
+        <button class="add-btn" onclick="addCustomItem('leave','leaveInp','leaveList')">加入</button>
+      </div>
+      <div class="selected-list" id="leaveList"></div>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-back" onclick="goStep(3)">← 返回</button>
+      <button class="btn btn-next" onclick="goStep(5)">下一步 →</button>
+    </div>
+  </div>
+
+  <!-- Step 5: 你的宣言 -->
+  <div class="step" id="step5">
+    <div class="step-num">STEP 05</div>
+    <div class="step-title">最後，用你自己的話說</div>
+    <div class="step-desc">這是你的宣言，不是給他看的<br>是寫給自己的——下一次你快要妥協的時候，拿出來看</div>
+
+    <div class="card">
+      <div class="card-label">你對自己的承諾</div>
+      <textarea class="text-area" id="stance" placeholder="我不再接受⋯⋯&#10;我值得⋯⋯&#10;從現在開始，我的標準是⋯⋯" rows="5"></textarea>
+    </div>
+
+    <div class="card">
+      <div class="card-label">你現在最需要對自己說的一句話</div>
+      <textarea class="text-area" id="selfword" placeholder="寫下那句你一直沒有說出口的話..." rows="3"></textarea>
+    </div>
+
+    <div class="nav-row">
+      <button class="btn btn-back" onclick="goStep(4)">← 返回</button>
+      <button class="btn btn-next" onclick="showResult()">生成我的定價宣言卡 →</button>
+    </div>
+  </div>
+
+  <!-- Result -->
+  <div class="result-wrap" id="resultWrap">
+    <div class="declaration-card" id="declarationCard">
+      <div class="dc-header">
+        <div class="dc-brand">凡氏可行 · 壞男免疫系統 · DECLARATION</div>
+        <div class="dc-title">我的定價宣言</div>
+        <div class="dc-sub" id="dcDate"></div>
+      </div>
+      <div class="dc-body">
+        <div class="dc-section" id="dcReq"></div>
+        <div class="dc-section" id="dcLine"></div>
+        <div class="dc-section" id="dcGive"></div>
+        <div class="dc-section" id="dcLeave"></div>
+        <div class="dc-stance" id="dcStance"></div>
+      </div>
+      <div class="dc-footer">
+        <div class="dc-footer-label">凡氏可行 · 壞男免疫系統 · 版權所有</div>
+        <div class="dc-footer-label" id="dcFooterDate"></div>
+      </div>
+    </div>
+
+    <button class="download-btn" onclick="downloadReport()">↓&nbsp;&nbsp;下載我的定價宣言卡</button>
+    <button class="reset-btn" onclick="resetAll()">重新設計</button>
+  </div>
+</div>
+<div id="reportCard"></div>
+
+<script>
+const TOTAL=5;
+let cur=1;
+let selections={req:[],line:[],give:[],leave:[]};
+
+function goStep(n){
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+  document.getElementById('step'+n).classList.add('active');
+  cur=n;
+  const pct=Math.round(((n-1)/TOTAL)*100);
+  document.getElementById('pFill').style.width=pct+'%';
+  document.getElementById('stepLabel').textContent=`STEP 0${n} / 0${TOTAL}`;
+  document.getElementById('pctLabel').textContent=pct+'%';
+  window.scrollTo({top:0,behavior:'smooth'});
+}
+
+function toggleChip(el,key,val){
+  el.classList.toggle('active');
+  if(el.classList.contains('active')){
+    if(!selections[key].includes(val))selections[key].push(val);
+  }else{
+    selections[key]=selections[key].filter(v=>v!==val);
+  }
+}
+
+function toggleCheck(el,key,val){
+  el.classList.toggle('selected');
+  if(el.classList.contains('selected')){
+    if(!selections[key].includes(val))selections[key].push(val);
+  }else{
+    selections[key]=selections[key].filter(v=>v!==val);
+    el.querySelector('.opt-dot').style.background='';
+  }
+}
+
+function addCustomItem(key,inpId,listId){
+  const inp=document.getElementById(inpId);
+  const val=inp.value.trim();
+  if(!val)return;
+  if(!selections[key].includes(val))selections[key].push(val);
+  const list=document.getElementById(listId);
+  const tag=document.createElement('div');
+  tag.className='sel-tag';
+  tag.innerHTML=`${val}<span class="rm" onclick="removeTag(this,'${key}','${val.replace(/'/g,"\\'")}')">×</span>`;
+  list.appendChild(tag);
+  inp.value='';
+}
+
+function removeTag(el,key,val){
+  selections[key]=selections[key].filter(v=>v!==val);
+  el.parentElement.remove();
+}
+
+function showResult(){
+  const today=new Date();
+  const ds=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
+  document.getElementById('dcDate').textContent=ds;
+  document.getElementById('dcFooterDate').textContent=ds;
+
+  const stance=document.getElementById('stance').value.trim();
+  const selfword=document.getElementById('selfword').value.trim();
+
+  function renderSection(id,label,items,cls){
+    if(!items.length)return;
+    document.getElementById(id).innerHTML=`
+      <div class="dc-sec-label">${label}</div>
+      <div class="dc-items">${items.map(i=>`<div class="dc-item ${cls}">${i}</div>`).join('')}</div>`;
+  }
+
+  renderSection('dcReq','我要求進入關係之前，他必須做到',selections.req,'green');
+  renderSection('dcLine','我的底線，這些出現我會離開',selections.line,'red');
+  renderSection('dcGive','對的關係裡，我願意給出',selections.give,'gold');
+  renderSection('dcLeave','我的離場訊號',selections.leave,'red');
+
+  if(stance||selfword){
+    document.getElementById('dcStance').innerHTML=`
+      <div class="dc-stance-label">我對自己的承諾</div>
+      <div class="dc-stance-text">${stance?stance+'\n\n':''}${selfword?'「'+selfword+'」':''}</div>`;
+  }
+
+  document.querySelectorAll('.step').forEach(s=>s.classList.remove('active'));
+  document.querySelector('.progress-wrap').style.display='none';
+  const rw=document.getElementById('resultWrap');
+  rw.classList.add('show');
+  rw.scrollIntoView({behavior:'smooth',block:'start'});
+}
+
+async function downloadReport(){
+  const today=new Date();
+  const ds=`${today.getFullYear()}.${String(today.getMonth()+1).padStart(2,'0')}.${String(today.getDate()).padStart(2,'0')}`;
+  const stance=document.getElementById('stance').value.trim();
+  const selfword=document.getElementById('selfword').value.trim();
+
+  const secHtml=(label,items,cls)=>items.length?`
+    <div class="rcp-sec">
+      <div class="rcp-sec-label">${label}</div>
+      ${items.map(i=>`<div class="rcp-item ${cls}">${i}</div>`).join('')}
+    </div>`:'';
+
+  const rc=document.getElementById('reportCard');
+  rc.innerHTML=`<div class="rcp">
+    <div class="rcp-hd">
+      <div class="rcp-brand">凡氏可行 · 壞男免疫系統 · DECLARATION</div>
+      <div class="rcp-title">我的定價宣言</div>
+      <div class="rcp-sub">${ds}</div>
+    </div>
+    <div class="rcp-bd">
+      ${secHtml('我要求進入關係之前，他必須做到',selections.req,'g')}
+      ${secHtml('我的底線，這些出現我會離開',selections.line,'r')}
+      ${secHtml('對的關係裡，我願意給出',selections.give,'gold')}
+      ${secHtml('我的離場訊號',selections.leave,'r')}
+      ${stance||selfword?`<div class="rcp-stance">
+        <div class="rcp-stance-l">我對自己的承諾</div>
+        <div class="rcp-stance-t">${stance?stance+'\n\n':''}${selfword?'「'+selfword+'」':''}</div>
+      </div>`:''}
+    </div>
+    <div class="rcp-foot">
+      <span class="rcp-fl">凡氏可行 / 壞男免疫系統 / 第四階定價宣言卡</span>
+      <span class="rcp-fl">版權所有</span>
+    </div>
+  </div>`;
+
+  await document.fonts.ready;
+  await new Promise(r=>setTimeout(r,700));
+  const page=rc.querySelector('.rcp');
+  page.style.height='auto';page.style.minHeight='unset';
+  const canvas=await html2canvas(page,{scale:2,useCORS:true,backgroundColor:'#0a0a0a',logging:false,width:720,height:page.scrollHeight,windowWidth:720,windowHeight:page.scrollHeight});
+  const W=210,H=297,imgW=W,imgH=(canvas.height/canvas.width)*W;
+  const doc=new jsPDF({orientation:'portrait',unit:'mm',format:'a4'});
+  if(imgH<=H){doc.addImage(canvas.toDataURL('image/jpeg',0.95),'JPEG',0,0,imgW,imgH);}
+  else{
+    const ratio=canvas.width/W,pageH=H*ratio;let yOff=0,pg=0;
+    while(yOff<canvas.height){
+      const tmp=document.createElement('canvas');tmp.width=canvas.width;tmp.height=Math.min(pageH,canvas.height-yOff);
+      tmp.getContext('2d').drawImage(canvas,0,-yOff);
+      if(pg>0)doc.addPage();
+      doc.addImage(tmp.toDataURL('image/jpeg',0.95),'JPEG',0,0,W,tmp.height/ratio);
+      yOff+=pageH;pg++;
+    }
+  }
+  doc.save(`凡氏定價宣言卡_${ds.replace(/\./g,'')}.pdf`);
+  rc.innerHTML='';
+}
+
+function resetAll(){
+  selections={req:[],line:[],give:[],leave:[]};
+  document.querySelectorAll('.chip').forEach(c=>c.classList.remove('active'));
+  document.querySelectorAll('.opt').forEach(o=>o.classList.remove('selected'));
+  document.querySelectorAll('.selected-list').forEach(l=>l.innerHTML='');
+  document.getElementById('stance').value='';
+  document.getElementById('selfword').value='';
+  document.getElementById('resultWrap').classList.remove('show');
+  document.querySelector('.progress-wrap').style.display='block';
+  goStep(1);
+}
+</script>
+</body>
+</html>
